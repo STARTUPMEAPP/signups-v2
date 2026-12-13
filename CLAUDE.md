@@ -8,6 +8,7 @@ No sign-in and no database: sign-ups are saved in the browser (`localStorage`).
 - Plain CSS in `src/styles.css`, no UI library
 - Tests: Vitest + React Testing Library + jsdom; test files sit next to the code as `*.test.ts(x)`
 - Event details live in `src/event.ts` — the one place to change name, date, time, place, description and number of places
+- Two pages: `index.html` (event page) and `organizer/index.html` (organizer list at `/organizer`). Both load `src/main.tsx`; `src/App.tsx` picks the view from the address. A real file for `/organizer` means Vercel needs no redirect settings.
 - Hosting: Vercel, default Vite settings (build `npm run build`, output `dist`), no `vercel.json`
 
 ## Commands

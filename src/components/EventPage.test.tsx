@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import EventPage, { storageKey } from './EventPage.tsx';
+import EventPage from './EventPage.tsx';
 import App from '../App.tsx';
 import type { EventDetails } from '../event.ts';
-import { loadSignups, saveSignups, type Signup } from '../signups.ts';
+import { loadSignups, saveSignups, storageKey, type Signup } from '../signups.ts';
 
 const sample: EventDetails = {
   name: 'Test workshop',

@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import type { EventDetails } from '../event.ts';
 import { formatEventDate } from '../formatEventDate.ts';
-import { loadSignups, saveSignups, type Signup } from '../signups.ts';
+import { loadSignups, saveSignups, storageKey, type Signup } from '../signups.ts';
 import SignupForm from './SignupForm.tsx';
 
 type Props = {
   event: EventDetails;
 };
-
-/** Where this event's sign-ups are kept in the browser. */
-export function storageKey(event: EventDetails): string {
-  return `signups:${event.date}:${event.name}`;
-}
 
 export default function EventPage({ event }: Props) {
   const key = storageKey(event);

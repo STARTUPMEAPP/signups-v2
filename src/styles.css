@@ -84,6 +84,29 @@ main {
   font-weight: 600;
 }
 
+.counter {
+  font-size: 1.25rem;
+}
+
+.signup-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.signup-table th,
+.signup-table td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #d0d7de;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin-top: 1.5rem;
+  color: #59636e;
+  font-size: 0.9rem;
+}
+
 /* Narrow screens: one column, each label above its value */
 @media (max-width: 30rem) {
   .event-facts {

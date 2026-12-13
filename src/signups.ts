@@ -1,4 +1,5 @@
 // Sign-ups: checking the form and saving in the browser (localStorage).
+import type { EventDetails } from './event.ts';
 
 export type Signup = {
   name: string;
@@ -33,6 +34,11 @@ export function validateSignup(name: string, email: string, existing: Signup[]):
   }
 
   return errors;
+}
+
+/** Where this event's sign-ups are kept in the browser. */
+export function storageKey(event: EventDetails): string {
+  return `signups:${event.date}:${event.name}`;
 }
 
 /** Reads saved sign-ups. Missing or damaged data gives an empty list. */
