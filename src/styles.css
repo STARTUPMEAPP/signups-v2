@@ -28,3 +28,15 @@ main {
 .event-facts dd {
   margin: 0;
 }
+
+/* Narrow screens: one column, each label above its value */
+@media (max-width: 30rem) {
+  .event-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .event-facts dd {
+    margin-bottom: 0.75rem;
+  }
+}
