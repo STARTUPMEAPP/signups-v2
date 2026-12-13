@@ -1,8 +1,6 @@
+import EventPage from './components/EventPage.tsx';
+import { event } from './event.ts';
+
 export default function App() {
-  return (
-    <main>
-      <h1>Event sign-up</h1>
-      <p>The event page is coming soon.</p>
-    </main>
-  );
+  return <EventPage event={event} />;
 }

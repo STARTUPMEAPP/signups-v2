@@ -14,3 +14,17 @@ main {
   margin: 0 auto;
   padding: 2rem 1rem;
 }
+
+.event-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.event-facts dt {
+  font-weight: 600;
+}
+
+.event-facts dd {
+  margin: 0;
+}

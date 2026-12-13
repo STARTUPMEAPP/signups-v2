@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+import { formatEventDate } from './formatEventDate.ts';
+
+describe('formatEventDate', () => {
+  it('writes the date and an evening time in English', () => {
+    expect(formatEventDate('2027-03-14', '18:00')).toBe('Sunday, March 14, 2027 at 6:00 PM');
+  });
+
+  it('keeps minutes and morning times', () => {
+    expect(formatEventDate('2027-01-05', '09:30')).toBe('Tuesday, January 5, 2027 at 9:30 AM');
+  });
+});
