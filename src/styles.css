@@ -29,6 +29,61 @@ main {
   margin: 0;
 }
 
+.signup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: 24rem;
+}
+
+.signup-form label {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.signup-form input {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #8c959f;
+  border-radius: 0.25rem;
+}
+
+.signup-form input[aria-invalid='true'] {
+  border-color: #cf222e;
+}
+
+.signup-form button {
+  font: inherit;
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: #0969da;
+  color: #ffffff;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.field-error {
+  margin: 0;
+  color: #cf222e;
+}
+
+.message {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+}
+
+.message.success {
+  background: #dafbe1;
+}
+
+.message.full {
+  margin-top: 1rem;
+  background: #fff1e5;
+  font-weight: 600;
+}
+
 /* Narrow screens: one column, each label above its value */
 @media (max-width: 30rem) {
   .event-facts {
