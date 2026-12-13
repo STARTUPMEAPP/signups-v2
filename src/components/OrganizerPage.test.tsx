@@ -1,5 +1,10 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../supabase.ts', async () => {
+  const { createFakeSupabase } = await import('../test/fakeSupabase.ts');
+  return { supabase: createFakeSupabase().client, eventId: 'event-1' };
+});
 import OrganizerPage from './OrganizerPage.tsx';
 import App, { isOrganizerPath } from '../App.tsx';
 import type { EventDetails } from '../event.ts';
@@ -118,7 +123,7 @@ describe('choosing the view by address', () => {
   it('opens the event page at /', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Vibe coding workshop' })).toBeInTheDocument();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByLabelText('Sign-up counter')).not.toBeInTheDocument();
   });
 });

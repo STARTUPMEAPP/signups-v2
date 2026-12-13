@@ -1,226 +1,206 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import EventPage from './EventPage.tsx';
-import App from '../App.tsx';
-import type { EventDetails } from '../event.ts';
-import { loadSignups, saveSignups, storageKey, type Signup } from '../signups.ts';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts';
 
-const sample: EventDetails = {
-  name: 'Test workshop',
-  date: '2027-06-01',
-  time: '10:00',
-  place: 'Test Hall',
+const holder = vi.hoisted(() => ({ fake: null as unknown as FakeSupabase }));
+vi.mock('../supabase.ts', async () => {
+  const { createFakeSupabase } = await import('../test/fakeSupabase.ts');
+  holder.fake = createFakeSupabase();
+  return {
+    get supabase() {
+      return holder.fake.client;
+    },
+    eventId: 'event-1',
+  };
+});
+
+import EventPage from './EventPage.tsx';
+
+const ORGANIZER = { id: 'org-1', email: 'organizer@example.com' };
+const ANN = { id: 'user-ann', email: 'ann@example.com' };
+
+const eventRow = {
+  id: 'event-1',
+  title: 'Test workshop',
   description: 'A short test description.',
-  places: 2,
+  date: new Date(2027, 5, 1, 10, 0).toISOString(),
+  place: 'Test Hall',
+  seat_limit: 3,
+  organizer_id: ORGANIZER.id,
 };
 
-function fillAndSubmit(name: string, email: string) {
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: email } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+const annRow = {
+  id: 'reg-ann',
+  event_id: 'event-1',
+  user_id: ANN.id,
+  first_name: 'Ann',
+  signed_up_at: '2027-01-02T10:00:00Z',
+};
+
+type Setup = {
+  user?: { id: string; email: string } | null;
+  taken?: number;
+  mine?: typeof annRow | null;
+  seatLimit?: number;
+  insertError?: { code: string; message: string };
+};
+
+function setup({ user = null, taken = 1, mine = null, seatLimit = 3, insertError }: Setup = {}) {
+  const fake = createFakeSupabase();
+  holder.fake = fake;
+  fake.session = user ? { user } : null;
+  fake.results.events = { data: { ...eventRow, seat_limit: seatLimit }, error: null };
+  fake.rpcResults.seats_taken = { data: taken, error: null };
+  fake.results.registrations = (call) => {
+    const methods = call.steps.map((s) => s.method);
+    if (methods.includes('insert')) {
+      if (insertError) return { data: null, error: insertError };
+      const sent = call.steps.find((s) => s.method === 'insert')!.args[0] as { first_name: string };
+      return { data: { ...annRow, first_name: sent.first_name }, error: null };
+    }
+    if (methods.includes('delete')) return { data: null, error: null };
+    return { data: mine, error: null };
+  };
+  return fake;
 }
 
-function person(n: number): Signup {
-  return { name: `Person ${n}`, email: `p${n}@example.com`, createdAt: '2027-01-01T10:00:00.000Z' };
+function inserts(fake: FakeSupabase) {
+  return fake.calls.filter((c) => c.table === 'registrations' && c.steps.some((s) => s.method === 'insert'));
 }
 
-describe('EventPage', () => {
-  it('shows name, date, place, description and places left', () => {
-    render(<EventPage event={sample} />);
+describe('EventPage – logged out', () => {
+  beforeEach(() => {
+    setup({ taken: 1 });
+  });
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Test workshop' })).toBeInTheDocument();
+  it('shows the event from the database and the places left', async () => {
+    render(<EventPage eventId="event-1" />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Test workshop' })).toBeInTheDocument();
     expect(screen.getByText('Tuesday, June 1, 2027 at 10:00 AM')).toBeInTheDocument();
     expect(screen.getByText('Test Hall')).toBeInTheDocument();
     expect(screen.getByText('A short test description.')).toBeInTheDocument();
-    expect(screen.getByText('2 of 2 left')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 left')).toBeInTheDocument();
   });
 
-  it('signs a person up, thanks them, saves them and lowers the places left', () => {
-    render(<EventPage event={sample} />);
+  it('asks to sign in instead of showing the sign-up form', async () => {
+    render(<EventPage eventId="event-1" />);
 
-    fillAndSubmit('  Ann  ', 'ann@example.com');
-
-    expect(screen.getByRole('status')).toHaveTextContent("Thanks, Ann! You're signed up.");
-    expect(screen.getByText('1 of 2 left')).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('');
-    expect(screen.getByLabelText('Email address')).toHaveValue('');
-
-    const saved = loadSignups(storageKey(sample));
-    expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ name: 'Ann', email: 'ann@example.com' });
+    expect(await screen.findByText('Sign in or create an account to sign up.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument();
   });
 
-  it('shows error messages and saves nothing when the form is wrong', () => {
-    render(<EventPage event={sample} />);
+  it('never asks the database for sign-ups', async () => {
+    render(<EventPage eventId="event-1" />);
+    await screen.findByText('Sign in or create an account to sign up.');
 
-    fillAndSubmit('', 'not-an-email');
+    expect(holder.fake.calls.filter((c) => c.table === 'registrations')).toHaveLength(0);
+  });
+});
 
-    expect(screen.getByText('Please enter your name.')).toBeInTheDocument();
-    expect(screen.getByText(/valid email address/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(loadSignups(storageKey(sample))).toEqual([]);
+describe('EventPage – participant', () => {
+  it('signs up with a first name, thanks them and lowers the places left', async () => {
+    const fake = setup({ user: ANN, taken: 1 });
+    render(<EventPage eventId="event-1" />);
+
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: '  Ann  ' } });
+    fake.rpcResults.seats_taken = { data: 2, error: null };
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent("Thanks, Ann! You're signed up.");
+    expect(screen.getByText(/You're signed up as/)).toHaveTextContent('Ann');
+    expect(screen.getByText('1 of 3 left')).toBeInTheDocument();
+    expect(inserts(fake)[0].steps.find((s) => s.method === 'insert')!.args[0]).toEqual({
+      event_id: 'event-1',
+      first_name: 'Ann',
+    });
   });
 
-  it('does not let the same email sign up twice', () => {
-    render(<EventPage event={sample} />);
+  it('asks for a first name and sends nothing when it is empty', async () => {
+    const fake = setup({ user: ANN });
+    render(<EventPage eventId="event-1" />);
 
-    fillAndSubmit('Ann', 'ann@example.com');
-    fillAndSubmit('Ann again', 'ANN@example.com');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign up' }));
 
-    expect(screen.getByText('This email address is already signed up.')).toBeInTheDocument();
-    expect(loadSignups(storageKey(sample))).toHaveLength(1);
+    expect(screen.getByText('Please enter your first name.')).toBeInTheDocument();
+    expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true');
+    expect(inserts(fake)).toHaveLength(0);
   });
 
-  it('shows "No places left" instead of the button when the last place is taken', () => {
-    render(<EventPage event={sample} />);
+  it('shows their own sign-up and lets them cancel it', async () => {
+    const fake = setup({ user: ANN, taken: 2, mine: annRow });
+    render(<EventPage eventId="event-1" />);
 
-    fillAndSubmit('Ann', 'ann@example.com');
-    fillAndSubmit('Bob', 'bob@example.com');
+    expect(await screen.findByText(/You're signed up as/)).toHaveTextContent('Ann (since Jan 2, 2027)');
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument();
 
-    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
-    expect(screen.getByText('No places left')).toBeInTheDocument();
+    fake.rpcResults.seats_taken = { data: 1, error: null };
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel my sign-up' }));
+
+    expect(await screen.findByLabelText('First name')).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 left')).toBeInTheDocument();
+    const del = fake.calls.find((c) => c.steps.some((s) => s.method === 'delete'))!;
+    expect(del.steps.find((s) => s.method === 'eq')!.args).toEqual(['id', 'reg-ann']);
+  });
+
+  it('shows "No places left" instead of the button when the event is full', async () => {
+    setup({ user: ANN, taken: 3 });
+    render(<EventPage eventId="event-1" />);
+
+    expect(await screen.findByText('No places left')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.getByLabelText('First name')).toBeDisabled();
   });
 
-  it('remembers sign-ups after the page is opened again', () => {
-    saveSignups(storageKey(sample), [person(1), person(2)]);
+  it('explains when the last place was taken by someone else a moment ago', async () => {
+    setup({ user: ANN, taken: 2, insertError: { code: 'P0001', message: 'Event is full' } });
+    render(<EventPage eventId="event-1" />);
 
-    render(<EventPage event={sample} />);
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Ann' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
 
-    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
-    expect(screen.getByText('No places left')).toBeInTheDocument();
-  });
-});
-
-describe('limit on places', () => {
-  it('updates the counter after each sign-up until the last place is taken', () => {
-    render(<EventPage event={sample} />);
-
-    expect(screen.getByText('Places left: 2 of 2')).toBeInTheDocument();
-
-    fillAndSubmit('Ann', 'ann@example.com');
-    expect(screen.getByText('Places left: 1 of 2')).toBeInTheDocument();
-
-    fillAndSubmit('Bob', 'bob@example.com');
-    expect(screen.getByText('Places left: 0 of 2')).toBeInTheDocument();
+    expect(await screen.findByText('Sorry, there are no places left.')).toBeInTheDocument();
   });
 
-  it('keeps the button while at least one place is left', () => {
-    saveSignups(storageKey(sample), [person(1)]);
-    render(<EventPage event={sample} />);
+  it('never shows a negative number of places', async () => {
+    setup({ user: ANN, taken: 5 });
+    render(<EventPage eventId="event-1" />);
 
-    expect(screen.getByText('1 of 2 left')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
-    expect(screen.queryByText('No places left')).not.toBeInTheDocument();
+    expect(await screen.findByText('0 of 3 left')).toBeInTheDocument();
   });
 
-  it('thanks the person who takes the last place and then closes the form', () => {
-    saveSignups(storageKey(sample), [person(1)]);
-    render(<EventPage event={sample} />);
+  it('does not show the organizer link to participants', async () => {
+    setup({ user: ANN });
+    render(<EventPage eventId="event-1" />);
+    await screen.findByLabelText('First name');
 
-    fillAndSubmit('Last One', 'last@example.com');
-
-    expect(screen.getByRole('status')).toHaveTextContent("Thanks, Last One! You're signed up.");
-    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
-    expect(screen.getByText('No places left')).toBeInTheDocument();
-    expect(loadSignups(storageKey(sample))).toHaveLength(2);
-  });
-
-  it('saves nothing if the full form is still sent (for example with the Enter key)', () => {
-    saveSignups(storageKey(sample), [person(1), person(2)]);
-    const { container } = render(<EventPage event={sample} />);
-
-    fireEvent.submit(container.querySelector('form')!);
-
-    expect(loadSignups(storageKey(sample))).toHaveLength(2);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
-  it('never shows a negative number when more people are saved than places', () => {
-    saveSignups(storageKey(sample), [person(1), person(2), person(3)]);
-    render(<EventPage event={sample} />);
-
-    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
-    expect(screen.getByText('No places left')).toBeInTheDocument();
-  });
-
-  it('is full straight away when the event has 0 places', () => {
-    render(<EventPage event={{ ...sample, places: 0 }} />);
-
-    expect(screen.getByText('0 of 0 left')).toBeInTheDocument();
-    expect(screen.getByText('No places left')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
-  });
-
-  it('does not use up a place when the form has errors', () => {
-    render(<EventPage event={sample} />);
-
-    fillAndSubmit('Ann', 'not-an-email');
-
-    expect(screen.getByText('2 of 2 left')).toBeInTheDocument();
-    expect(loadSignups(storageKey(sample))).toEqual([]);
-  });
-
-  it('does not use up a place for a duplicate email', () => {
-    render(<EventPage event={sample} />);
-
-    fillAndSubmit('Ann', 'ann@example.com');
-    fillAndSubmit('Ann', 'ann@example.com');
-
-    expect(screen.getByText('1 of 2 left')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
-  });
-
-  it('counts each event separately', () => {
-    saveSignups(storageKey({ ...sample, name: 'Other event' }), [person(1), person(2)]);
-    render(<EventPage event={sample} />);
-
-    expect(screen.getByText('2 of 2 left')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See the list of sign-ups' })).not.toBeInTheDocument();
   });
 });
 
-describe('email address in the form', () => {
-  it('saves the email without spaces around it', () => {
-    render(<EventPage event={sample} />);
+describe('EventPage – organizer', () => {
+  it('shows a link to the list of sign-ups', async () => {
+    setup({ user: ORGANIZER });
+    render(<EventPage eventId="event-1" />);
 
-    fillAndSubmit('Ann', '   ann@example.com   ');
-
-    expect(loadSignups(storageKey(sample))[0].email).toBe('ann@example.com');
-  });
-
-  it('removes the error message once the email is corrected', () => {
-    render(<EventPage event={sample} />);
-
-    fillAndSubmit('Ann', 'ann@');
-    expect(screen.getByText(/valid email address/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
-
-    fillAndSubmit('Ann', 'ann@example.com');
-    expect(screen.queryByText(/valid email address/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Email address')).not.toHaveAttribute('aria-invalid');
-    expect(screen.getByRole('status')).toHaveTextContent("Thanks, Ann! You're signed up.");
-  });
-
-  it('keeps what the person typed when there is an error', () => {
-    render(<EventPage event={sample} />);
-
-    fillAndSubmit('Ann', 'ann@example');
-
-    expect(screen.getByLabelText('Name')).toHaveValue('Ann');
-    expect(screen.getByLabelText('Email address')).toHaveValue('ann@example');
+    expect(await screen.findByRole('link', { name: 'See the list of sign-ups' })).toHaveAttribute(
+      'href',
+      '/organizer',
+    );
   });
 });
 
-describe('App', () => {
-  it('shows the Vibe coding workshop from the data file', () => {
-    render(<App />);
+describe('EventPage – setup problems', () => {
+  it('says so when no event id is set', async () => {
+    setup();
+    render(<EventPage eventId="" />);
+    expect(await screen.findByText('No event has been set up yet.')).toBeInTheDocument();
+  });
 
-    expect(screen.getByRole('heading', { name: 'Vibe coding workshop' })).toBeInTheDocument();
-    expect(screen.getByText('Sunday, March 14, 2027 at 6:00 PM')).toBeInTheDocument();
-    expect(screen.getByText('City Library')).toBeInTheDocument();
-    expect(screen.getByText('20 of 20 left')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
+  it('says so when the event does not exist', async () => {
+    const fake = setup();
+    fake.results.events = { data: null, error: null };
+    render(<EventPage eventId="nope" />);
+    await waitFor(() => expect(screen.getByText('This event could not be found.')).toBeInTheDocument());
   });
 });
