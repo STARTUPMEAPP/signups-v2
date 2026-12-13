@@ -118,3 +118,22 @@ main {
     margin-bottom: 0.75rem;
   }
 }
+
+.link-button {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0969da;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signed-in-bar {
+  color: #57606a;
+}
+
+.signup-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
