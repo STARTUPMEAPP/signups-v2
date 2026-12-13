@@ -95,6 +95,18 @@ describe('EventPage', () => {
 });
 
 describe('limit on places', () => {
+  it('updates the counter after each sign-up until the last place is taken', () => {
+    render(<EventPage event={sample} />);
+
+    expect(screen.getByText('Places left: 2 of 2')).toBeInTheDocument();
+
+    fillAndSubmit('Ann', 'ann@example.com');
+    expect(screen.getByText('Places left: 1 of 2')).toBeInTheDocument();
+
+    fillAndSubmit('Bob', 'bob@example.com');
+    expect(screen.getByText('Places left: 0 of 2')).toBeInTheDocument();
+  });
+
   it('keeps the button while at least one place is left', () => {
     saveSignups(storageKey(sample), [person(1)]);
     render(<EventPage event={sample} />);

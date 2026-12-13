@@ -36,6 +36,7 @@ export default function EventPage({ event }: Props) {
       <p>{event.description}</p>
 
       <SignupForm signups={signups} isFull={placesLeft === 0} onSignup={handleSignup} />
+      <p>Places left: {placesLeft} of {event.places}</p>
     </main>
   );
 }
