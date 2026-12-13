@@ -16,3 +16,15 @@ export function formatEventDate(date: string, time: string): string {
   });
   return `${dayText} at ${timeText}`;
 }
+
+// Turns an ISO date-time like '2027-03-14T17:00:00Z' into
+// 'Sunday, March 14, 2027 at 6:00 PM' (in the visitor's own time zone).
+export function formatEventDateTime(iso: string): string {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return formatEventDate(
+    `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`,
+    `${pad(when.getHours())}:${pad(when.getMinutes())}`,
+  );
+}
