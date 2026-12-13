@@ -94,6 +94,113 @@ describe('EventPage', () => {
   });
 });
 
+describe('limit on places', () => {
+  it('keeps the button while at least one place is left', () => {
+    saveSignups(storageKey(sample), [person(1)]);
+    render(<EventPage event={sample} />);
+
+    expect(screen.getByText('1 of 2 left')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
+    expect(screen.queryByText('No places left')).not.toBeInTheDocument();
+  });
+
+  it('thanks the person who takes the last place and then closes the form', () => {
+    saveSignups(storageKey(sample), [person(1)]);
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Last One', 'last@example.com');
+
+    expect(screen.getByRole('status')).toHaveTextContent("Thanks, Last One! You're signed up.");
+    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
+    expect(screen.getByText('No places left')).toBeInTheDocument();
+    expect(loadSignups(storageKey(sample))).toHaveLength(2);
+  });
+
+  it('saves nothing if the full form is still sent (for example with the Enter key)', () => {
+    saveSignups(storageKey(sample), [person(1), person(2)]);
+    const { container } = render(<EventPage event={sample} />);
+
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(loadSignups(storageKey(sample))).toHaveLength(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('never shows a negative number when more people are saved than places', () => {
+    saveSignups(storageKey(sample), [person(1), person(2), person(3)]);
+    render(<EventPage event={sample} />);
+
+    expect(screen.getByText('0 of 2 left')).toBeInTheDocument();
+    expect(screen.getByText('No places left')).toBeInTheDocument();
+  });
+
+  it('is full straight away when the event has 0 places', () => {
+    render(<EventPage event={{ ...sample, places: 0 }} />);
+
+    expect(screen.getByText('0 of 0 left')).toBeInTheDocument();
+    expect(screen.getByText('No places left')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
+  });
+
+  it('does not use up a place when the form has errors', () => {
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Ann', 'not-an-email');
+
+    expect(screen.getByText('2 of 2 left')).toBeInTheDocument();
+    expect(loadSignups(storageKey(sample))).toEqual([]);
+  });
+
+  it('does not use up a place for a duplicate email', () => {
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Ann', 'ann@example.com');
+    fillAndSubmit('Ann', 'ann@example.com');
+
+    expect(screen.getByText('1 of 2 left')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
+  });
+
+  it('counts each event separately', () => {
+    saveSignups(storageKey({ ...sample, name: 'Other event' }), [person(1), person(2)]);
+    render(<EventPage event={sample} />);
+
+    expect(screen.getByText('2 of 2 left')).toBeInTheDocument();
+  });
+});
+
+describe('email address in the form', () => {
+  it('saves the email without spaces around it', () => {
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Ann', '   ann@example.com   ');
+
+    expect(loadSignups(storageKey(sample))[0].email).toBe('ann@example.com');
+  });
+
+  it('removes the error message once the email is corrected', () => {
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Ann', 'ann@');
+    expect(screen.getByText(/valid email address/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'true');
+
+    fillAndSubmit('Ann', 'ann@example.com');
+    expect(screen.queryByText(/valid email address/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('status')).toHaveTextContent("Thanks, Ann! You're signed up.");
+  });
+
+  it('keeps what the person typed when there is an error', () => {
+    render(<EventPage event={sample} />);
+
+    fillAndSubmit('Ann', 'ann@example');
+
+    expect(screen.getByLabelText('Name')).toHaveValue('Ann');
+    expect(screen.getByLabelText('Email address')).toHaveValue('ann@example');
+  });
+});
+
 describe('App', () => {
   it('shows the Vibe coding workshop from the data file', () => {
     render(<App />);

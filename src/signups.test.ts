@@ -29,6 +29,56 @@ describe('validateSignup', () => {
   });
 });
 
+describe('email address validation', () => {
+  it.each([
+    'bob@example.com',
+    'first.last@example.com',
+    'name+tag@mail.example.org',
+    'BOB@EXAMPLE.COM',
+    '  bob@example.com  ',
+    'a@b.co',
+  ])('accepts %j', (email) => {
+    expect(validateSignup('Bob', email, []).email).toBeUndefined();
+  });
+
+  it.each([
+    'bob',
+    'bob@',
+    '@example.com',
+    'bob@example',
+    'bob.example.com',
+    'bob@@example.com',
+    'bob@exa mple.com',
+    'bob smith@example.com',
+    'bob@.com',
+  ])('rejects %j', (email) => {
+    expect(validateSignup('Bob', email, []).email).toBe(
+      'Please enter a valid email address, like name@example.com.',
+    );
+  });
+
+  it('treats only spaces as an empty email', () => {
+    expect(validateSignup('Bob', '    ', []).email).toBe('Please enter your email address.');
+  });
+
+  it('spots a duplicate even when the saved one has capitals and the new one has spaces', () => {
+    expect(validateSignup('Ann', 'ann@example.com', [ann]).email).toBe(
+      'This email address is already signed up.',
+    );
+  });
+
+  it('does not treat a similar but different email as a duplicate', () => {
+    expect(validateSignup('Ann', 'ann2@example.com', [ann]).email).toBeUndefined();
+  });
+
+  it('reports both problems at once when name and email are wrong', () => {
+    expect(validateSignup('', 'nope', [])).toEqual({
+      name: 'Please enter your name.',
+      email: 'Please enter a valid email address, like name@example.com.',
+    });
+  });
+});
+
 describe('loadSignups / saveSignups', () => {
   it('gives an empty list when nothing is saved', () => {
     expect(loadSignups('test')).toEqual([]);
