@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
-import type { EventDetails } from '../event.ts';
-import { formatEventDate } from '../formatEventDate.ts';
-import { loadSignups, storageKey, type Signup } from '../signups.ts';
+import { useSession } from '../auth.ts';
+import { formatEventDateTime } from '../formatEventDate.ts';
+import { listRegistrations, loadEvent, type EventInfo, type Registration } from '../registrations.ts';
+import AuthForm, { SignedInBar } from './AuthForm.tsx';
 
 type Props = {
-  event: EventDetails;
+  eventId: string;
 };
+
+type Loaded =
+  | { state: 'loading' }
+  | { state: 'missing'; message: string }
+  | { state: 'ready'; event: EventInfo };
 
 function formatSignedUpAt(iso: string): string {
   const when = new Date(iso);
@@ -19,65 +25,147 @@ function formatSignedUpAt(iso: string): string {
   });
 }
 
-export default function OrganizerPage({ event }: Props) {
-  const key = storageKey(event);
-  const [signups, setSignups] = useState<Signup[]>(() => loadSignups(key));
+export default function OrganizerPage({ eventId }: Props) {
+  const { loading: sessionLoading, user } = useSession();
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [registrations, setRegistrations] = useState<Registration[] | null>(null);
+  const [listError, setListError] = useState('');
 
   useEffect(() => {
     document.title = 'Sign-ups – organizer';
   }, []);
 
-  // Refresh when someone signs up in another tab of this browser.
   useEffect(() => {
-    function handleStorage(e: StorageEvent) {
-      if (e.key === key || e.key === null) setSignups(loadSignups(key));
+    let active = true;
+    if (!eventId) {
+      setLoaded({ state: 'missing', message: 'No event has been set up yet.' });
+      return;
     }
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [key]);
+    loadEvent(eventId)
+      .then((event) => {
+        if (!active) return;
+        setLoaded(event ? { state: 'ready', event } : { state: 'missing', message: 'This event could not be found.' });
+      })
+      .catch(() => {
+        if (active) setLoaded({ state: 'missing', message: 'The event could not be loaded. Please try again later.' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventId]);
 
-  const placesLeft = Math.max(event.places - signups.length, 0);
+  const isOrganizer = loaded.state === 'ready' && user !== null && user.id === loaded.event.organizerId;
+
+  useEffect(() => {
+    let active = true;
+    setRegistrations(null);
+    setListError('');
+    if (!isOrganizer) return;
+    listRegistrations(eventId)
+      .then((list) => {
+        if (active) setRegistrations(list);
+      })
+      .catch((err: unknown) => {
+        if (active) setListError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventId, isOrganizer]);
+
+  const back = (
+    <p>
+      <a href="/">← Back to the event page</a>
+    </p>
+  );
+
+  if (sessionLoading || loaded.state === 'loading') {
+    return (
+      <main className="organizer">
+        <p>Loading…</p>
+      </main>
+    );
+  }
+
+  if (loaded.state === 'missing') {
+    return (
+      <main className="organizer">
+        {back}
+        <p>{loaded.message}</p>
+      </main>
+    );
+  }
+
+  const { event } = loaded;
+
+  if (!user) {
+    return (
+      <main className="organizer">
+        {back}
+        <h1>Sign-ups</h1>
+        <AuthForm intro="Sign in as the organizer to see the list of sign-ups." />
+      </main>
+    );
+  }
+
+  if (!isOrganizer) {
+    return (
+      <main className="organizer">
+        {back}
+        <h1>Sign-ups</h1>
+        <SignedInBar user={user} />
+        <p>This page is only for the event's organizer.</p>
+      </main>
+    );
+  }
+
+  const count = registrations?.length ?? 0;
+  const placesLeft = Math.max(event.seatLimit - count, 0);
 
   return (
     <main className="organizer">
-      <p>
-        <a href="/">← Back to the event page</a>
-      </p>
+      {back}
       <h1>Sign-ups</h1>
+      <SignedInBar user={user} />
       <p>
-        <strong>{event.name}</strong> · {formatEventDate(event.date, event.time)} · {event.place}
+        <strong>{event.title}</strong> · {formatEventDateTime(event.date)}
+        {event.place && <> · {event.place}</>}
       </p>
 
-      <p className="counter" aria-label="Sign-up counter">
-        <strong>{signups.length}</strong> of {event.places} places taken · {placesLeft} left
-      </p>
-
-      {signups.length === 0 ? (
-        <p>No one has signed up yet.</p>
+      {listError ? (
+        <p className="field-error">{listError}</p>
+      ) : registrations === null ? (
+        <p>Loading…</p>
       ) : (
-        <table className="signup-table">
-          <thead>
-            <tr>
-              <th scope="col">#</th>
-              <th scope="col">Name</th>
-              <th scope="col">Email address</th>
-              <th scope="col">Signed up</th>
-            </tr>
-          </thead>
-          <tbody>
-            {signups.map((s, i) => (
-              <tr key={s.email}>
-                <td>{i + 1}</td>
-                <td>{s.name}</td>
-                <td>{s.email}</td>
-                <td>{formatSignedUpAt(s.createdAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <>
+          <p className="counter" aria-label="Sign-up counter">
+            <strong>{count}</strong> of {event.seatLimit} places taken · {placesLeft} left
+          </p>
 
-      <p className="note">Sign-ups are saved only in this browser on this device.</p>
+          {count === 0 ? (
+            <p>No one has signed up yet.</p>
+          ) : (
+            <table className="signup-table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">First name</th>
+                  <th scope="col">Signed up</th>
+                </tr>
+              </thead>
+              <tbody>
+                {registrations.map((r, i) => (
+                  <tr key={r.id}>
+                    <td>{i + 1}</td>
+                    <td>{r.firstName}</td>
+                    <td>{formatSignedUpAt(r.signedUpAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
     </main>
   );
 }
