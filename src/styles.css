@@ -79,6 +79,7 @@ main {
 }
 
 .message.full {
+  color: #cf222e;
   margin-top: 1rem;
   background: #fff1e5;
   font-weight: 600;
