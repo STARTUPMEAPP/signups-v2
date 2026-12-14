@@ -27,7 +27,14 @@ npm test         # run the tests once
 - Work in small steps: one feature or change at a time.
 - Commit after every working change: `npm test` and `npm run build` must pass before committing.
 - All text shown in the app is in English.
-- No keys, passwords or other secrets in the code or in committed files.
-- The browser only ever gets the publishable key. Never use or commit the Supabase secret key, and never give it a `VITE_` name.
-- Every table has RLS turned on; access rules live in the database, not only in the app.
 - No own backend server: the app talks to Supabase directly.
+
+## Security rules
+- **Secrets only on the server.** No keys, passwords or other secrets in the code or in committed files. The browser only ever gets the publishable key. The Supabase secret key and any other secret live only in Supabase (Edge Function secrets) or Vercel settings, never with a `VITE_` name.
+- **RLS on every table.** Every new table gets RLS turned on plus policies in the same migration, and RLS tests in `supabase/tests`.
+- **Validation and roles on the server.** Checks done in the browser are only for convenience. The real rules (who may do what, field lengths, seat limit, who is organizer) live in the database: policies, constraints, triggers. Email confirmation stays on (`supabase/config.jsonc` and the live project), because the organizer is picked by email address.
+- **Webhook signature check.** Any webhook (e.g. payments, email) is handled in a Supabase Edge Function that checks the sender's signature with its secret before doing anything, and rejects the request otherwise.
+- **Limits.** Keep length/size limits on user input in the database and keep Supabase Auth rate limits on. Never raise `max_rows` or remove a limit to make a feature work.
+- **Dependencies.** Add packages only when needed, from well-known sources. Commit `package-lock.json` and run `npm audit` after adding or updating packages.
+- **Security headers.** `vercel.json` keeps the Content-Security-Policy and the other headers. Don't add `unsafe-inline`, `unsafe-eval` or new hosts to them without a clear reason.
+- **Before every larger release** (new feature, database change, new package or service), run `/security-review` and fix what it finds.
