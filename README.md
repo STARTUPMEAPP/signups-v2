@@ -26,6 +26,17 @@ npm run build   # check the code and build the finished site into the dist folde
 npm run preview # open the built site from dist to check it before publishing
 ```
 
+## Project structure
+
+`src/` contains the app, styles and tests.
+
+- `main.tsx` starts the app and loads `styles.css`, which styles both pages.
+- `App.tsx` chooses the event or organizer page based on the URL.
+- `components/` contains the two pages (`EventPage.tsx` and `OrganizerPage.tsx`) and the sign-up form (`SignupForm.tsx`).
+- `event.ts` defines the event details and number of places.
+- `formatEventDate.ts` formats the event date and time for display.
+- `signups.ts` checks form entries and saves and loads sign-ups in the browser.
+
 ## Run the tests
 
 ```sh
