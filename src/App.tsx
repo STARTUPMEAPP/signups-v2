@@ -8,8 +8,14 @@ export function isOrganizerPath(pathname: string): boolean {
 }
 
 export default function App() {
-  if (isOrganizerPath(window.location.pathname)) {
-    return <OrganizerPage event={event} />;
-  }
-  return <EventPage event={event} />;
+  return (
+    <>
+      {isOrganizerPath(window.location.pathname) ? (
+        <OrganizerPage event={event} />
+      ) : (
+        <EventPage event={event} />
+      )}
+      <footer className="site-footer">Made in the vibecoding course</footer>
+    </>
+  );
 }
