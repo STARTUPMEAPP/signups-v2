@@ -35,6 +35,7 @@ const annRow = {
   user_id: ANN.id,
   first_name: 'Ann',
   signed_up_at: '2027-01-02T10:00:00Z',
+  status: 'confirmed',
 };
 
 type Setup = {
@@ -43,9 +44,18 @@ type Setup = {
   mine?: typeof annRow | null;
   seatLimit?: number;
   insertError?: { code: string; message: string };
+  /** The status the database gives a new sign-up. */
+  insertStatus?: 'confirmed' | 'waiting';
 };
 
-function setup({ user = null, taken = 1, mine = null, seatLimit = 3, insertError }: Setup = {}) {
+function setup({
+  user = null,
+  taken = 1,
+  mine = null,
+  seatLimit = 3,
+  insertError,
+  insertStatus = 'confirmed',
+}: Setup = {}) {
   const fake = createFakeSupabase();
   holder.fake = fake;
   fake.session = user ? { user } : null;
@@ -56,7 +66,7 @@ function setup({ user = null, taken = 1, mine = null, seatLimit = 3, insertError
     if (methods.includes('insert')) {
       if (insertError) return { data: null, error: insertError };
       const sent = call.steps.find((s) => s.method === 'insert')!.args[0] as { first_name: string };
-      return { data: { ...annRow, first_name: sent.first_name }, error: null };
+      return { data: { ...annRow, first_name: sent.first_name, status: insertStatus }, error: null };
     }
     if (methods.includes('delete')) return { data: null, error: null };
     return { data: mine, error: null };
@@ -143,23 +153,46 @@ describe('EventPage – participant', () => {
     expect(del.steps.find((s) => s.method === 'eq')!.args).toEqual(['id', 'reg-ann']);
   });
 
-  it('shows "No places left" instead of the button when the event is full', async () => {
-    setup({ user: ANN, taken: 3 });
+  it('offers the waiting list instead of a place when the event is full', async () => {
+    const fake = setup({ user: ANN, taken: 3, insertStatus: 'waiting' });
     render(<EventPage eventId="event-1" />);
 
-    expect(await screen.findByText('No places left')).toBeInTheDocument();
+    expect(await screen.findByText('No places left. You can join the waiting list.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('First name')).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ann' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join the waiting list' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Thanks, Ann! The event is full, so you're on the waiting list.",
+    );
+    expect(screen.getByText(/You're on the waiting list as/)).toHaveTextContent('Ann');
+    expect(inserts(fake)).toHaveLength(1);
   });
 
-  it('explains when the last place was taken by someone else a moment ago', async () => {
-    setup({ user: ANN, taken: 2, insertError: { code: 'P0001', message: 'Event is full' } });
+  it('puts them on the waiting list when the last place was taken by someone else a moment ago', async () => {
+    setup({ user: ANN, taken: 2, insertStatus: 'waiting' });
     render(<EventPage eventId="event-1" />);
 
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Ann' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
 
-    expect(await screen.findByText('Sorry, there are no places left.')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent("you're on the waiting list");
+    expect(screen.queryByText(/You're signed up as/)).not.toBeInTheDocument();
+  });
+
+  it('shows that they are on the waiting list and lets them leave it', async () => {
+    const fake = setup({ user: ANN, taken: 3, mine: { ...annRow, status: 'waiting' } });
+    render(<EventPage eventId="event-1" />);
+
+    expect(await screen.findByText(/You're on the waiting list as/)).toHaveTextContent(
+      "If someone cancels, you'll get their place automatically.",
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the waiting list' }));
+
+    expect(await screen.findByLabelText('First name')).toBeInTheDocument();
+    const del = fake.calls.find((c) => c.steps.some((s) => s.method === 'delete'))!;
+    expect(del.steps.find((s) => s.method === 'eq')!.args).toEqual(['id', 'reg-ann']);
   });
 
   it('never shows a negative number of places', async () => {

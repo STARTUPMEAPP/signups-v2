@@ -120,7 +120,9 @@ export default function OrganizerPage({ eventId }: Props) {
     );
   }
 
-  const count = registrations?.length ?? 0;
+  const confirmed = (registrations ?? []).filter((r) => r.status === 'confirmed');
+  const waiting = (registrations ?? []).filter((r) => r.status === 'waiting');
+  const count = confirmed.length;
   const placesLeft = countPlacesLeft(event.seatLimit, count);
 
   return (
@@ -141,32 +143,47 @@ export default function OrganizerPage({ eventId }: Props) {
         <>
           <p className="counter" aria-label="Sign-up counter">
             <strong>{count}</strong> of {event.seatLimit} places taken · {placesLeft} left
+            {waiting.length > 0 && <> · {waiting.length} on the waiting list</>}
           </p>
 
-          {count === 0 ? (
+          {count === 0 && waiting.length === 0 ? (
             <p>No one has signed up yet.</p>
           ) : (
-            <table className="signup-table">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">First name</th>
-                  <th scope="col">Signed up</th>
-                </tr>
-              </thead>
-              <tbody>
-                {registrations.map((r, i) => (
-                  <tr key={r.id}>
-                    <td>{i + 1}</td>
-                    <td>{r.firstName}</td>
-                    <td>{formatSignedUpAt(r.signedUpAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <SignupTable label="Confirmed sign-ups" list={confirmed} />
+          )}
+
+          {waiting.length > 0 && (
+            <section aria-labelledby="waiting-heading">
+              <h2 id="waiting-heading">Waiting list</h2>
+              <p>In order: the first person here gets the next free place.</p>
+              <SignupTable label="Waiting list" list={waiting} />
+            </section>
           )}
         </>
       )}
     </main>
+  );
+}
+
+function SignupTable({ label, list }: { label: string; list: Registration[] }) {
+  return (
+    <table className="signup-table" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">First name</th>
+          <th scope="col">Signed up</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((r, i) => (
+          <tr key={r.id}>
+            <td>{i + 1}</td>
+            <td>{r.firstName}</td>
+            <td>{formatSignedUpAt(r.signedUpAt)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

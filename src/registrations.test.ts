@@ -24,6 +24,7 @@ const row = {
   user_id: 'user-1',
   first_name: 'Ann',
   signed_up_at: '2027-01-01T10:00:00Z',
+  status: 'confirmed',
 };
 
 beforeEach(() => {
@@ -110,9 +111,16 @@ describe('database calls', () => {
       userId: 'user-1',
       firstName: 'Ann',
       signedUpAt: '2027-01-01T10:00:00Z',
+      status: 'confirmed',
     });
     const insert = holder.fake.calls[0].steps.find((s) => s.method === 'insert');
     expect(insert?.args[0]).toEqual({ event_id: 'event-1', first_name: 'Ann' });
+  });
+
+  it('reports when the database put the sign-up on the waiting list', async () => {
+    holder.fake.results.registrations = { data: { ...row, status: 'waiting' }, error: null };
+    const saved = await register('event-1', 'Ann');
+    expect(saved.status).toBe('waiting');
   });
 
   it('turns a full-event error into a friendly message', async () => {

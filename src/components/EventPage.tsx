@@ -105,7 +105,11 @@ export default function EventPage({ eventId }: Props) {
     try {
       const saved = await register(event.id, firstName);
       setMine(saved);
-      setThanks(`Thanks, ${saved.firstName}! You're signed up.`);
+      setThanks(
+        saved.status === 'waiting'
+          ? `Thanks, ${saved.firstName}! The event is full, so you're on the waiting list.`
+          : `Thanks, ${saved.firstName}! You're signed up.`,
+      );
       await refreshCount();
       return '';
     } catch (err) {
@@ -165,11 +169,18 @@ export default function EventPage({ eventId }: Props) {
                   {thanks}
                 </p>
               )}
-              <p>
-                You're signed up as <strong>{mine.firstName}</strong> (since {formatSignedUpAt(mine.signedUpAt)}).
-              </p>
+              {mine.status === 'waiting' ? (
+                <p>
+                  You're on the waiting list as <strong>{mine.firstName}</strong> (since{' '}
+                  {formatSignedUpAt(mine.signedUpAt)}). If someone cancels, you'll get their place automatically.
+                </p>
+              ) : (
+                <p>
+                  You're signed up as <strong>{mine.firstName}</strong> (since {formatSignedUpAt(mine.signedUpAt)}).
+                </p>
+              )}
               <button type="button" className="secondary-button" onClick={() => void handleCancel()}>
-                Cancel my sign-up
+                {mine.status === 'waiting' ? 'Leave the waiting list' : 'Cancel my sign-up'}
               </button>
               {cancelError && <p className="field-error">{cancelError}</p>}
             </section>

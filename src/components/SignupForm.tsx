@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { validateFirstName } from '../registrations.ts';
 
 type Props = {
+  /** When full, the form offers the waiting list instead of a place. */
   isFull: boolean;
   /** Saves the sign-up. Resolves to an error message, or '' when it worked. */
   onSignup: (firstName: string) => Promise<string>;
@@ -14,7 +15,7 @@ export default function SignupForm({ isFull, onSignup }: Props) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (isFull || busy) return;
+    if (busy) return;
 
     const problem = validateFirstName(firstName);
     setError(problem);
@@ -42,7 +43,6 @@ export default function SignupForm({ isFull, onSignup }: Props) {
           autoComplete="given-name"
           value={firstName}
           onChange={(e) => setFirstName(e.target.value)}
-          disabled={isFull}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'signup-first-name-error' : undefined}
         />
@@ -52,13 +52,10 @@ export default function SignupForm({ isFull, onSignup }: Props) {
           </p>
         )}
 
-        {isFull ? (
-          <p className="message full">No places left</p>
-        ) : (
-          <button type="submit" disabled={busy}>
-            Sign up
-          </button>
-        )}
+        {isFull && <p className="message full">No places left. You can join the waiting list.</p>}
+        <button type="submit" disabled={busy}>
+          {isFull ? 'Join the waiting list' : 'Sign up'}
+        </button>
       </form>
     </section>
   );

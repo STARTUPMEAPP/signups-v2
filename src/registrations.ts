@@ -1,4 +1,6 @@
 // Talking to the database: the event, the number of places taken, and sign-ups.
+// When the event is full, the database puts new sign-ups on a waiting list
+// (status 'waiting') and moves them up when a place frees.
 // What each person may read or change is decided by the database rules (RLS),
 // see supabase/migrations.
 import { supabase } from './supabase.ts';
@@ -14,6 +16,9 @@ export type EventInfo = {
   organizerId: string;
 };
 
+/** confirmed = has a place; waiting = on the waiting list (set by the database). */
+export type RegistrationStatus = 'confirmed' | 'waiting';
+
 export type Registration = {
   id: string;
   eventId: string;
@@ -21,6 +26,7 @@ export type Registration = {
   firstName: string;
   /** When the person signed up, ISO date-time */
   signedUpAt: string;
+  status: RegistrationStatus;
 };
 
 type EventRow = {
@@ -39,10 +45,11 @@ type RegistrationRow = {
   user_id: string;
   first_name: string;
   signed_up_at: string;
+  status: string;
 };
 
 const EVENT_COLUMNS = 'id, title, description, date, place, seat_limit, organizer_id';
-const REGISTRATION_COLUMNS = 'id, event_id, user_id, first_name, signed_up_at';
+const REGISTRATION_COLUMNS = 'id, event_id, user_id, first_name, signed_up_at, status';
 
 export const MAX_FIRST_NAME_LENGTH = 100;
 
@@ -82,6 +89,7 @@ function toRegistration(row: RegistrationRow): Registration {
     userId: row.user_id,
     firstName: row.first_name,
     signedUpAt: row.signed_up_at,
+    status: row.status === 'waiting' ? 'waiting' : 'confirmed',
   };
 }
 
@@ -97,7 +105,7 @@ export async function loadEvent(eventId: string): Promise<EventInfo | null> {
   return data ? toEvent(data) : null;
 }
 
-/** How many places are taken (a number only; works for everyone). */
+/** How many places are taken by confirmed sign-ups (a number only; works for everyone). */
 export async function seatsTaken(eventId: string): Promise<number> {
   const { data, error } = await supabase.rpc('seats_taken', { p_event_id: eventId });
   if (error) throw new Error(friendlyError(error));
