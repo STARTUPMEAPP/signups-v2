@@ -29,6 +29,11 @@ npm test         # run the tests once
 - All text shown in the app is in English.
 - No own backend server: the app talks to Supabase directly.
 
+## Tests
+- Run the tests before every commit: `npm test` (app) and, when anything in `supabase/` changed, `npx supabase test db` (database rules, needs Docker).
+- Commit only when the tests are green. If a test fails, fix the code or stop and ask; never commit a red test.
+- Never delete or skip a test (`.skip`, `.only`, `todo`, commenting out, lowering `plan()` in SQL tests) without the user's decision. If a change makes a test outdated, say which test and why, and ask first.
+
 ## Security rules
 - **Secrets only on the server.** No keys, passwords or other secrets in the code or in committed files. The browser only ever gets the publishable key. The Supabase secret key and any other secret live only in Supabase (Edge Function secrets) or Vercel settings, never with a `VITE_` name.
 - **RLS on every table.** Every new table gets RLS turned on plus policies in the same migration, and RLS tests in `supabase/tests`.
