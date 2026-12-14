@@ -83,4 +83,5 @@ npx supabase stop
 
 Import the repository in Vercel. It recognises Vite on its own, so no extra settings are needed.
 Add the three settings from `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_EVENT_ID`) under Project Settings → Environment Variables, then deploy again.
+`vercel.json` adds security headers to every page. One of them (Content-Security-Policy) lists the Supabase address the page may talk to: if you use a different Supabase project, change the address in `connect-src` to match your `VITE_SUPABASE_URL`.
 In Supabase, under Authentication → URL Configuration, set the Site URL to your Vercel address so the confirmation emails link to the right place.

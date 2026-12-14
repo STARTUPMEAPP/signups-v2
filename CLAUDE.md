@@ -12,7 +12,7 @@ People sign in with email + password (Supabase Auth); events and sign-ups are st
 - Database changes are SQL migrations in `supabase/migrations`; they must be safe to run again (`if not exists`, `drop policy if exists` + `create policy`, `create or replace`). RLS tests in `supabase/tests` (`npx supabase test db`, needs Docker)
 - Component tests mock `src/supabase.ts` with `vi.mock`, so `npm test` never needs the internet
 - Two pages: `index.html` (event page) and `organizer/index.html` (organizer list at `/organizer`). Both load `src/main.tsx`; `src/App.tsx` picks the view from the address. A real file for `/organizer` means Vercel needs no redirect settings.
-- Hosting: Vercel, default Vite settings (build `npm run build`, output `dist`), no `vercel.json`
+- Hosting: Vercel, default Vite settings (build `npm run build`, output `dist`). `vercel.json` only sets security headers (no redirects or build settings). Its Content-Security-Policy allows `connect-src` to the one Supabase project URL: if `VITE_SUPABASE_URL` changes, update it there too, or the app can no longer reach Supabase
 
 ## Commands
 ```sh
