@@ -12,7 +12,7 @@ export default function EventPage({ event }: Props) {
   const key = storageKey(event);
   const [signups, setSignups] = useState<Signup[]>(() => loadSignups(key));
 
-  const placesLeft = Math.max(event.places - signups.length, 0);
+  const placesLeft = event.places - signups.length;
 
   function handleSignup(signup: Signup) {
     const next = [...signups, signup];
