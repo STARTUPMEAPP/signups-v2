@@ -47,6 +47,7 @@ describe('email address validation', () => {
     '@example.com',
     'bob@example',
     'bob.example.com',
+    'bobexample.com',
     'bob@@example.com',
     'bob@exa mple.com',
     'bob smith@example.com',
