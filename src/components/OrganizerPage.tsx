@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSession } from '../auth.ts';
 import { formatEventDateTime } from '../formatEventDate.ts';
+import { placesLeft as countPlacesLeft } from '../placesLeft.ts';
 import { listRegistrations, loadEvent, type EventInfo, type Registration } from '../registrations.ts';
 import AuthForm, { SignedInBar } from './AuthForm.tsx';
 
@@ -120,7 +121,7 @@ export default function OrganizerPage({ eventId }: Props) {
   }
 
   const count = registrations?.length ?? 0;
-  const placesLeft = Math.max(event.seatLimit - count, 0);
+  const placesLeft = countPlacesLeft(event.seatLimit, count);
 
   return (
     <main className="organizer">

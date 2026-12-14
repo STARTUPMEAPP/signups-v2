@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../auth.ts';
 import { formatEventDateTime } from '../formatEventDate.ts';
+import { placesLeft as countPlacesLeft } from '../placesLeft.ts';
 import {
   cancelRegistration,
   loadEvent,
@@ -98,7 +99,7 @@ export default function EventPage({ eventId }: Props) {
   }
 
   const { event } = loaded;
-  const placesLeft = Math.max(event.seatLimit - taken, 0);
+  const placesLeft = countPlacesLeft(event.seatLimit, taken);
 
   async function handleSignup(firstName: string): Promise<string> {
     try {
