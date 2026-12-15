@@ -118,7 +118,7 @@ describe('choosing the view by address', () => {
   it('opens the event page at /', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Vibe coding workshop' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign-ups: Vibe coding workshop' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Sign-up counter')).not.toBeInTheDocument();
   });
 });
