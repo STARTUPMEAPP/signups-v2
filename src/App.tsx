@@ -15,7 +15,7 @@ export default function App() {
       ) : (
         <EventPage event={event} />
       )}
-      <footer className="site-footer">Made in the vibecoding course</footer>
+      <footer className="site-footer">Made in the vibecoding course · Organized by City Library</footer>
     </>
   );
 }
