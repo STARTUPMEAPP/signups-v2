@@ -22,7 +22,7 @@ export default function EventPage({ event }: Props) {
 
   return (
     <main>
-      <h1>{event.name}</h1>
+      <h1>Sign-ups: {event.name}</h1>
       <dl className="event-facts">
         <dt>When</dt>
         <dd>{formatEventDate(event.date, event.time)}</dd>
